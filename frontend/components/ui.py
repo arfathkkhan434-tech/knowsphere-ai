@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -9,9 +10,20 @@ import streamlit as st
 
 from services.api_client import ApiError, SessionExpired
 
+_MD_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+", re.M)
+_MD_QUOTE = re.compile(r"^\s{0,3}>\s?", re.M)
+_MD_EMPHASIS = re.compile(r"(\*\*|__|`)")
+
 
 def esc(value: Any) -> str:
     return html.escape("" if value is None else str(value))
+
+
+def plain_text(markdown_text: str) -> str:
+    """Strip common Markdown markers from a retrieved passage for clean display."""
+    text = _MD_HEADING.sub("", markdown_text)
+    text = _MD_QUOTE.sub("", text)
+    return _MD_EMPHASIS.sub("", text)
 
 
 def page_header(title: str, subtitle: str = "", eyebrow: str = "") -> None:
@@ -71,7 +83,7 @@ def score_bar(score: float) -> str:
 
 def source_card(title: str, snippet: str, *, page: int | None = None, score: float | None = None,
                 rank: int | None = None, max_chars: int = 700) -> None:
-    text = snippet.strip()
+    text = plain_text(snippet).strip()
     if len(text) > max_chars:
         text = text[:max_chars].rsplit(" ", 1)[0] + "…"
     meta = []

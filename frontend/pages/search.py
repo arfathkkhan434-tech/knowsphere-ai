@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from components.ui import call, empty_state, esc, page_header, score_bar
+from components.ui import call, empty_state, esc, page_header, plain_text, score_bar
 from services import api_client as api
 
 page_header("Semantic Search",
@@ -20,7 +20,7 @@ with st.form("search"):
     collection = c1.selectbox("Collection", options, index=options.index(preset) if preset in options else 0,
                               format_func=lambda i: "All documents" if i == "all" else col_names[i])
     top_k = c2.slider("Results", 3, 30, 10)
-    min_score = c3.slider("Minimum relevance", 0.0, 0.8, 0.2, 0.05,
+    min_score = c3.slider("Minimum relevance", 0.0, 0.8, 0.1, 0.05,
                           help="Cosine similarity between your query and each passage.")
     submitted = st.form_submit_button("Search", type="primary", icon=":material/search:")
 
@@ -50,7 +50,7 @@ for i, h in enumerate(hits):
         page = f" · page {h['page_number']}" if h["page_number"] else ""
         c1.markdown(f"**{esc(h['document_title'])}**{page}")
         c2.markdown(f"<div style='text-align:right'>{score_bar(h['score'])}</div>", unsafe_allow_html=True)
-        st.markdown(f"<div class='ks-source-snippet'>{esc(h['content'][:900])}</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='ks-source-snippet'>{esc(plain_text(h['content'])[:900])}</div>", unsafe_allow_html=True)
         if st.button("Open document", key=f"open-{i}-{h['chunk_id']}", icon=":material/open_in_new:"):
             st.session_state["focus_document"] = h["document_id"]
             st.switch_page("pages/documents.py")

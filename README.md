@@ -18,6 +18,21 @@
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) for build status and test results.
 
+## Screenshots
+
+All data shown is synthetic: *Novacrest Systems* is a fictional demo company.
+
+**AI Assistant:** a grounded answer with numbered citations and the exact source passages (Gemini, about 3 s).
+
+![AI Assistant answering a leave-policy question with cited sources](docs/screenshots/03-ai-assistant.png)
+
+| | |
+|---|---|
+| **Refusal when the documents don't cover a question**<br>![Assistant refusing an unanswerable question](docs/screenshots/04-refusal.png) | **Overview dashboard**<br>![Overview dashboard with metrics, activity and system status](docs/screenshots/02-overview.png) |
+| **Documents:** status, categories, visibility, chunks<br>![Document library](docs/screenshots/05-documents.png) | **Semantic search** with relevance scores<br>![Semantic search results](docs/screenshots/06-semantic-search.png) |
+| **Analytics** from live data<br>![Analytics page](docs/screenshots/07-analytics.png) | **Employees:** roles, departments, invitations<br>![Employee directory](docs/screenshots/08-employees.png) |
+| **Sign in / create organization / accept invitation**<br>![Sign-in page](docs/screenshots/01-sign-in.png) | |
+
 ---
 
 ## 1. Quick start with Docker (recommended)
