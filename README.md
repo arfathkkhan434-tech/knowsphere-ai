@@ -1,5 +1,7 @@
 # KnowSphere AI
 
+**[Live demo](https://knowsphere-ai-arfath.streamlit.app)**: sign in with `employee@novacrest-demo.example.com` / `TryKnowSphere2026` (the free server may take up to a minute to wake up).
+
 **Enterprise knowledge intelligence platform.** Organizations upload their internal documents; employees ask questions in plain language and get answers grounded in those documents, with citations and page numbers. Built on Retrieval-Augmented Generation (RAG) with PostgreSQL + pgvector.
 
 - **Multi-tenant**: every organization's documents, conversations and analytics are isolated, enforced in SQL.
