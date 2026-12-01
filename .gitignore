@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Secrets / local configuration
+.env
+.env.*
+!.env.example
+
+# Runtime data (uploaded files)
+storage/*
+!storage/.gitkeep
+*.log
+
+# Editors / OS
+.idea/
+.DS_Store
+Thumbs.db

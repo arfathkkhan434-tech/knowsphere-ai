@@ -1,0 +1,137 @@
+/* KnowSphere AI – custom styling layered on Streamlit's theme.
+   Colors use translucent tints / currentColor so they work in light and dark. */
+
+:root {
+  --ks-violet: #6a4ce2;
+  --ks-violet-soft: rgba(106, 76, 226, 0.10);
+  --ks-navy: #0f1b3d;
+  --ks-border: rgba(100, 116, 139, 0.22);
+  --ks-muted: rgba(100, 116, 139, 1);
+  --ks-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
+  --ks-radius: 14px;
+}
+
+html, body, [class*="css"] {
+  font-feature-settings: "cv11", "ss01";
+}
+
+.block-container {
+  padding-top: 2.2rem;
+  padding-bottom: 3rem;
+  max-width: 1320px;
+}
+
+/* ---------- Sidebar ---------- */
+section[data-testid="stSidebar"] .ks-brand {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .25rem 0 1rem 0; margin-bottom: .25rem;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.12);
+}
+.ks-brand .ks-logo {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: linear-gradient(135deg, #6a4ce2 0%, #257de0 100%);
+  display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 17px;
+  box-shadow: 0 4px 14px rgba(106, 76, 226, .45);
+}
+.ks-brand .ks-name { font-weight: 800; letter-spacing: .08em; font-size: .92rem; }
+.ks-brand .ks-sub { font-size: .72rem; opacity: .65; letter-spacing: .02em; }
+
+.ks-user-card {
+  border: 1px solid rgba(226, 232, 240, 0.14);
+  border-radius: 12px; padding: .7rem .8rem; margin: .5rem 0 .6rem 0;
+  background: rgba(255, 255, 255, 0.04);
+}
+.ks-user-card .ks-user-name { font-weight: 650; font-size: .9rem; }
+.ks-user-card .ks-user-meta { font-size: .75rem; opacity: .7; }
+
+/* ---------- Page header ---------- */
+.ks-page-header { margin-bottom: 1.4rem; }
+.ks-eyebrow {
+  text-transform: uppercase; letter-spacing: .12em; font-size: .7rem; font-weight: 700;
+  color: var(--ks-violet);
+}
+.ks-page-header h1 {
+  font-size: 1.75rem; font-weight: 750; letter-spacing: -0.02em; margin: .15rem 0 .25rem 0; padding: 0;
+}
+.ks-page-header p { color: var(--ks-muted); margin: 0; font-size: .95rem; }
+
+/* ---------- Cards ---------- */
+.ks-card {
+  border: 1px solid var(--ks-border); border-radius: var(--ks-radius);
+  padding: 1.1rem 1.2rem; box-shadow: var(--ks-shadow);
+  background: rgba(255, 255, 255, 0.02);
+}
+.ks-metric { display: flex; flex-direction: column; gap: .2rem; min-height: 104px; }
+.ks-metric .ks-metric-label {
+  font-size: .78rem; font-weight: 600; color: var(--ks-muted); letter-spacing: .02em;
+  display: flex; align-items: center; gap: .4rem;
+}
+.ks-metric .ks-metric-value { font-size: 1.85rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1.15; }
+.ks-metric .ks-metric-hint { font-size: .78rem; color: var(--ks-muted); }
+.ks-icon-dot {
+  width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center;
+  background: var(--ks-violet-soft); font-size: .85rem;
+}
+
+/* ---------- Badges ---------- */
+.ks-badge {
+  display: inline-flex; align-items: center; gap: .35rem;
+  padding: .12rem .55rem; border-radius: 999px; font-size: .74rem; font-weight: 650;
+  border: 1px solid transparent; white-space: nowrap;
+}
+.ks-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ks-badge.indexed   { color: #047857; background: rgba(16, 185, 129, .12); border-color: rgba(16, 185, 129, .25); }
+.ks-badge.processing{ color: #1d4ed8; background: rgba(59, 130, 246, .12); border-color: rgba(59, 130, 246, .25); }
+.ks-badge.uploaded  { color: #475569; background: rgba(100, 116, 139, .12); border-color: rgba(100, 116, 139, .25); }
+.ks-badge.failed    { color: #b91c1c; background: rgba(239, 68, 68, .12); border-color: rgba(239, 68, 68, .25); }
+.ks-badge.role      { color: var(--ks-violet); background: var(--ks-violet-soft); border-color: rgba(106, 76, 226, .25); }
+.ks-badge.role::before, .ks-badge.plain::before { display: none; }
+.ks-badge.plain     { color: inherit; background: rgba(100, 116, 139, .10); }
+
+/* ---------- Empty state ---------- */
+.ks-empty {
+  border: 1.5px dashed var(--ks-border); border-radius: var(--ks-radius);
+  padding: 2.2rem 1.5rem; text-align: center;
+}
+.ks-empty .ks-empty-icon { font-size: 2rem; margin-bottom: .4rem; }
+.ks-empty .ks-empty-title { font-weight: 700; font-size: 1.02rem; }
+.ks-empty .ks-empty-body { color: var(--ks-muted); font-size: .9rem; margin-top: .25rem; }
+
+/* ---------- Citations / search hits ---------- */
+.ks-source {
+  border: 1px solid var(--ks-border); border-left: 3px solid var(--ks-violet);
+  border-radius: 10px; padding: .7rem .9rem; margin-bottom: .55rem;
+}
+.ks-source-head { display: flex; justify-content: space-between; gap: .75rem; align-items: baseline; }
+.ks-source-title { font-weight: 650; font-size: .9rem; }
+.ks-source-meta { font-size: .75rem; color: var(--ks-muted); white-space: nowrap; }
+.ks-source-snippet { font-size: .86rem; margin-top: .35rem; line-height: 1.5; opacity: .92; white-space: pre-wrap; }
+.ks-score { display: inline-flex; align-items: center; gap: .4rem; }
+.ks-score-bar { width: 64px; height: 6px; border-radius: 4px; background: rgba(100,116,139,.18); overflow: hidden; }
+.ks-score-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--ks-violet); }
+
+/* ---------- Auth ---------- */
+.ks-auth-hero { text-align: center; margin: 1.5rem 0 1.2rem 0; }
+.ks-auth-hero .ks-logo {
+  width: 54px; height: 54px; border-radius: 16px; margin: 0 auto .8rem auto;
+  background: linear-gradient(135deg, #6a4ce2 0%, #257de0 100%);
+  display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 26px;
+  box-shadow: 0 10px 30px rgba(106, 76, 226, .35);
+}
+.ks-auth-hero h1 { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.02em; margin: 0; padding: 0; }
+.ks-auth-hero p { color: var(--ks-muted); margin-top: .35rem; }
+
+/* ---------- Status rows ---------- */
+.ks-status-row { display: flex; justify-content: space-between; padding: .45rem 0; border-bottom: 1px solid var(--ks-border); font-size: .88rem; }
+.ks-status-row:last-child { border-bottom: none; }
+.ks-ok { color: #047857; font-weight: 650; }
+.ks-warn { color: #b45309; font-weight: 650; }
+.ks-bad { color: #b91c1c; font-weight: 650; }
+
+/* ---------- Streamlit widget polish ---------- */
+div[data-testid="stForm"] { border-radius: var(--ks-radius); border-color: var(--ks-border); }
+div[data-testid="stExpander"] details { border-radius: 12px; border-color: var(--ks-border); }
+div[data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; }
+button[kind="primary"] { box-shadow: 0 4px 14px rgba(106, 76, 226, .28); }
+div[data-testid="stChatMessage"] { border-radius: 14px; }
+.stTabs [data-baseweb="tab-list"] { gap: .25rem; }

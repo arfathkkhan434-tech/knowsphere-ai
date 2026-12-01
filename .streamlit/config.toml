@@ -1,0 +1,38 @@
+[server]
+headless = true
+runOnSave = false
+maxUploadSize = 50
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = true
+
+[theme]
+primaryColor = "#6a4ce2"
+font = "sans serif"
+baseRadius = "medium"
+
+[theme.light]
+primaryColor = "#6a4ce2"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f5f6fa"
+textColor = "#0f172a"
+
+[theme.light.sidebar]
+backgroundColor = "#0f1b3d"
+textColor = "#e2e8f0"
+secondaryBackgroundColor = "#17264f"
+
+[theme.dark]
+primaryColor = "#9887ef"
+backgroundColor = "#0b1020"
+secondaryBackgroundColor = "#141a2e"
+textColor = "#e5e7eb"
+
+[theme.dark.sidebar]
+backgroundColor = "#070c1a"
+textColor = "#e2e8f0"
+secondaryBackgroundColor = "#111a33"

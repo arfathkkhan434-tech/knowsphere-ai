@@ -1,0 +1,4 @@
+# Full local-development install (backend + frontend + test tools).
+-r backend/requirements.txt
+-r frontend/requirements.txt
+-r requirements-dev.txt

@@ -1,0 +1,110 @@
+"""Application configuration loaded from environment variables / .env."""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(PROJECT_ROOT / ".env", ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # --- General ---
+    app_name: str = "KnowSphere AI"
+    environment: Literal["development", "test", "production"] = "development"
+    log_level: str = "INFO"
+    api_v1_prefix: str = "/api/v1"
+    cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:8501"])
+
+    # --- Database ---
+    database_url: str = "postgresql+psycopg://knowsphere:knowsphere@localhost:5432/knowsphere"
+
+    # --- Security ---
+    secret_key: str = "change-me-in-.env"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
+    invitation_expire_days: int = 7
+    password_reset_expire_minutes: int = 30
+    rate_limit_per_minute: int = 120
+    auth_rate_limit_per_minute: int = 20
+
+    # --- Storage ---
+    storage_backend: Literal["local", "s3"] = "local"
+    storage_dir: Path = PROJECT_ROOT / "storage"
+    s3_bucket: str | None = None
+    s3_endpoint_url: str | None = None
+    s3_region: str | None = None
+    max_upload_mb: int = 25
+
+    # --- Background processing ---
+    processing_mode: Literal["celery", "inline"] = "inline"
+    redis_url: str = "redis://localhost:6379/0"
+
+    # --- Embeddings ---
+    embedding_provider: Literal["sentence-transformers", "hash"] = "sentence-transformers"
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_dim: int = 384
+    embedding_batch_size: int = 32
+    # Some retrieval models expect an instruction prefix on queries (e.g. BGE:
+    # "Represent this sentence for searching relevant passages: ", E5: "query: ").
+    embedding_query_prefix: str = ""
+
+    # --- Chunking ---
+    chunk_size: int = 500
+    chunk_overlap: int = 80
+
+    # --- Retrieval ---
+    retrieval_top_k: int = 6
+    retrieval_min_score: float = 0.24
+
+    # --- LLM ---
+    llm_provider: Literal["none", "openai", "ollama"] = "none"
+    llm_model: str = "gpt-4o-mini"
+    llm_base_url: str | None = None
+    llm_api_key: str | None = None
+    llm_temperature: float = 0.1
+    llm_max_tokens: int = 700
+    llm_timeout_seconds: float = 60.0
+    ollama_base_url: str = "http://localhost:11434"
+
+    # --- Bootstrap ---
+    bootstrap_superadmin_email: str | None = None
+    bootstrap_superadmin_password: str | None = None
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, v):
+        if isinstance(v, str):
+            return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    @field_validator("storage_dir", mode="after")
+    @classmethod
+    def _absolute_storage(cls, v: Path) -> Path:
+        return v if v.is_absolute() else (PROJECT_ROOT / v).resolve()
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def llm_configured(self) -> bool:
+        if self.llm_provider == "openai":
+            return bool(self.llm_api_key)
+        return self.llm_provider == "ollama"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
