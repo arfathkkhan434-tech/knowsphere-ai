@@ -9,6 +9,7 @@ from app.models.document import (
     DocumentStatus,
 )
 from app.models.organization import Organization
+from app.models.storage import StoredFile
 from app.models.user import AuthToken, Invitation, Membership, Role, User
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "Message",
     "Organization",
     "Role",
+    "StoredFile",
     "UsageRecord",
     "User",
 ]

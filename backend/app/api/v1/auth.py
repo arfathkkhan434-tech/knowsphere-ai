@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.errors import PermissionDeniedError
 from app.schemas.auth import (
     ChangePasswordRequest,
     LoginRequest,
@@ -30,6 +31,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post("/register", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
 def register(req: RegisterRequest, request: Request, db: Session = Depends(get_db)):
     """Create a new organization with the caller as its Company Admin."""
+    if not get_settings().allow_public_registration:
+        raise PermissionDeniedError(
+            "Public sign-up is disabled on this deployment. Ask an administrator for an invitation."
+        )
     return auth_service.register(db, req, client_ip(request))
 
 

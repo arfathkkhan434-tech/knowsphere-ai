@@ -77,7 +77,7 @@ def database():
 
 
 _TABLES = (
-    "citations, messages, conversations, collection_documents, collections, document_chunks, "
+    "stored_files, citations, messages, conversations, collection_documents, collections, document_chunks, "
     "documents, usage_records, audit_logs, invitations, auth_tokens, memberships, users, organizations"
 )
 

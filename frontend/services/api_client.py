@@ -13,7 +13,18 @@ from typing import Any
 import requests
 import streamlit as st
 
-API_URL = os.environ.get("KNOWSPHERE_API_URL", "http://127.0.0.1:8000").rstrip("/")
+def _api_url() -> str:
+    """Environment variable first, then Streamlit secrets (Streamlit Community Cloud)."""
+    url = os.environ.get("KNOWSPHERE_API_URL")
+    if not url:
+        try:
+            url = st.secrets.get("KNOWSPHERE_API_URL")
+        except Exception:  # no secrets file configured
+            url = None
+    return (url or "http://127.0.0.1:8000").rstrip("/")
+
+
+API_URL = _api_url()
 API = f"{API_URL}/api/v1"
 TIMEOUT = (5, 120)
 
@@ -133,8 +144,29 @@ def stream_answer(conversation_id: str, question: str) -> Iterator[dict]:
         return
 
 
-def backend_health() -> dict | None:
+def public_config() -> dict:
+    """Sign-in page settings; falls back to permissive defaults if unavailable."""
     try:
-        return requests.get(f"{API_URL}/health", timeout=3).json()
+        return requests.get(f"{API}/system/public-config", timeout=3).json()
+    except Exception:
+        return {"allow_public_registration": True, "public_demo_notice": None}
+
+
+def backend_health(timeout: float = 3) -> dict | None:
+    try:
+        return requests.get(f"{API_URL}/health", timeout=timeout).json()
     except Exception:
         return None
+
+
+def wait_for_backend(max_seconds: float = 90) -> dict | None:
+    """Free hosting tiers sleep when idle; the first request wakes the server up."""
+    import time
+
+    deadline = time.monotonic() + max_seconds
+    while time.monotonic() < deadline:
+        health = backend_health(timeout=min(30, max(3, deadline - time.monotonic())))
+        if health is not None:
+            return health
+        time.sleep(3)
+    return None

@@ -18,6 +18,8 @@
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) for build status and test results.
 
+**Deploy it:** [DEPLOYMENT.md](DEPLOYMENT.md) covers a free setup (Streamlit Community Cloud + Render + Neon + Gemini) and a self-hosted Docker setup with automatic HTTPS.
+
 ## Screenshots
 
 All data shown is synthetic: *Novacrest Systems* is a fictional demo company.

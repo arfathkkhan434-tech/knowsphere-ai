@@ -11,6 +11,7 @@ import logging
 import math
 import re
 import threading
+import time
 from functools import lru_cache
 from typing import Protocol
 
@@ -110,11 +111,79 @@ class HashEmbedder:
         return self._vector(text)
 
 
+class ApiEmbedder:
+    """OpenAI-compatible /embeddings API (Gemini, OpenAI, ...). Vectors are requested at
+    EMBEDDING_DIM dimensions and L2-normalised so cosine search behaves consistently."""
+
+    RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+
+    def __init__(self, base_url: str, api_key: str | None, model: str, dim: int, batch_size: int = 32,
+                 query_prefix: str = "", transport=None, retry_delays: tuple[float, ...] = (2.0, 5.0, 10.0)):
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.name = model
+        self.dim = dim
+        self.batch_size = max(1, min(batch_size, 100))
+        self.query_prefix = query_prefix
+        self.transport = transport
+        self.retry_delays = retry_delays
+
+    def _request(self, texts: list[str]) -> list[list[float]]:
+        import httpx
+
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        body = {"model": self.name, "input": texts, "dimensions": self.dim}
+        for attempt in range(len(self.retry_delays) + 1):
+            try:
+                with httpx.Client(timeout=60, transport=self.transport) as client:
+                    resp = client.post(f"{self.base_url}/embeddings", headers=headers, json=body)
+            except httpx.HTTPError as exc:
+                if attempt < len(self.retry_delays):
+                    time.sleep(self.retry_delays[attempt])
+                    continue
+                raise ConfigurationError(f"Embedding API unreachable at {self.base_url}.") from exc
+            if resp.status_code == 200:
+                break
+            if resp.status_code in self.RETRY_STATUSES and attempt < len(self.retry_delays):
+                logger.warning("Embedding API returned %s; retrying", resp.status_code)
+                time.sleep(self.retry_delays[attempt])
+                continue
+            if resp.status_code in (401, 403):
+                raise ConfigurationError("The embedding API rejected the API key.")
+            raise ConfigurationError(f"Embedding API error (HTTP {resp.status_code}) for model '{self.name}'.")
+        data = sorted(resp.json()["data"], key=lambda d: d.get("index", 0))
+        vectors = []
+        for item in data:
+            vec = item["embedding"]
+            if len(vec) != self.dim:
+                raise ConfigurationError(
+                    f"Embedding model '{self.name}' returned {len(vec)} dimensions, expected EMBEDDING_DIM={self.dim}."
+                )
+            norm = math.sqrt(sum(x * x for x in vec)) or 1.0
+            vectors.append([x / norm for x in vec])
+        return vectors
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        out: list[list[float]] = []
+        for i in range(0, len(texts), self.batch_size):
+            out.extend(self._request(texts[i:i + self.batch_size]))
+        return out
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._request([f"{self.query_prefix}{text}"])[0]
+
+
 @lru_cache
 def get_embedder() -> Embedder:
     s = get_settings()
     if s.embedding_provider == "hash":
         return HashEmbedder(s.embedding_dim)
+    if s.embedding_provider == "api":
+        base = s.embedding_base_url or s.llm_base_url
+        if not base:
+            raise ConfigurationError("EMBEDDING_PROVIDER=api needs EMBEDDING_BASE_URL (or LLM_BASE_URL).")
+        return ApiEmbedder(base, s.embedding_api_key or s.llm_api_key, s.embedding_model, s.embedding_dim,
+                           s.embedding_batch_size, s.embedding_query_prefix)
     return SentenceTransformerEmbedder(
         s.embedding_model, s.embedding_dim, s.embedding_batch_size, s.embedding_query_prefix
     )

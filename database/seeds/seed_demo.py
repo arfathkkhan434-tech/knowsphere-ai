@@ -84,6 +84,10 @@ def main() -> None:
     generated = password is None
     if generated:
         password = secrets.token_urlsafe(9) + "A1"
+    # Optional separate password for the Company Admin and HR Manager accounts, so a
+    # publicly shared employee demo login does not also unlock the privileged accounts.
+    admin_password = os.environ.get("DEMO_ADMIN_PASSWORD") or password
+    privileged = {RoleName.company_admin, RoleName.hr_manager}
 
     db = SessionLocal()
     try:
@@ -107,7 +111,8 @@ def main() -> None:
         db.flush()
         users: dict[RoleName, User] = {}
         for email, name, role, dept, title in USERS:
-            user = User(email=email, full_name=name, password_hash=hash_password(password),
+            user_password = admin_password if role in privileged else password
+            user = User(email=email, full_name=name, password_hash=hash_password(user_password),
                         email_verified_at=utcnow())
             db.add(user)
             db.flush()
@@ -146,11 +151,14 @@ def main() -> None:
         print("\nDemo organization ready: Novacrest Systems (Demo)")
         for email, name, role, *_ in USERS:
             print(f"  {role.value:<14} {email}")
+        separate = admin_password != password
         if generated:
-            print(f"\nGenerated password for all demo users (shown once): {password}")
+            print(f"\nGenerated password for the demo users (shown once): {password}")
             print("Set DEMO_PASSWORD before seeding to choose your own.")
         else:
-            print("\nPassword for all demo users: the value of DEMO_PASSWORD.")
+            print("\nEmployee passwords: the value of DEMO_PASSWORD.")
+        if separate:
+            print("Company Admin / HR Manager passwords: the value of DEMO_ADMIN_PASSWORD.")
     finally:
         db.close()
 

@@ -103,6 +103,7 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/frontend.Dockerfile
+    image: knowsphere-frontend
     environment:
       KNOWSPHERE_API_URL: http://backend:8000
     ports:

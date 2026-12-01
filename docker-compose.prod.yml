@@ -1,0 +1,67 @@
+# KnowSphere AI - production overrides (use together with docker-compose.yml):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Differences from local development:
+#   * Only Caddy is reachable from the internet (ports 80/443, automatic HTTPS).
+#     PostgreSQL, Redis, the API and Streamlit are private to the Docker network.
+#   * ENVIRONMENT=production: insecure SECRET_KEY refused, API docs disabled.
+#   * Public sign-up is off by default (ALLOW_PUBLIC_REGISTRATION=false).
+#   * Containers restart automatically after crashes and server reboots.
+
+x-prod-backend-env: &prod-backend-env
+  ENVIRONMENT: production
+  CORS_ORIGINS: https://${DOMAIN:?Set DOMAIN in your env file}
+  ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
+  PUBLIC_DEMO_NOTICE: ${PUBLIC_DEMO_NOTICE:-}
+  ENABLE_API_DOCS: ${ENABLE_API_DOCS:-false}
+
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD}
+
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+
+  backend:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      <<: *prod-backend-env
+
+  worker:
+    restart: unless-stopped
+    environment:
+      <<: *prod-backend-env
+
+  frontend:
+    ports: !reset []
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in your env file}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend: { condition: service_started }
+
+volumes:
+  redisdata:
+  caddy_data:
+  caddy_config:

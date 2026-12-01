@@ -80,6 +80,37 @@ class S3Storage:
         self.client.delete_object(Bucket=self.bucket, Key=_validate_key(key))
 
 
+class DatabaseStorage:
+    """Keeps original files in PostgreSQL (table stored_files). Suited to hosts whose disk
+    is ephemeral (e.g. free web services); fine for demo-sized document sets."""
+
+    def save(self, key: str, data: bytes) -> None:
+        from app.core.database import session_scope
+        from app.models.storage import StoredFile
+
+        with session_scope() as db:
+            db.merge(StoredFile(key=_validate_key(key), data=data))
+
+    def read(self, key: str) -> bytes:
+        from app.core.database import session_scope
+        from app.models.storage import StoredFile
+
+        with session_scope() as db:
+            row = db.get(StoredFile, _validate_key(key))
+            if row is None:
+                raise FileNotFoundError(key)
+            return bytes(row.data)
+
+    def delete(self, key: str) -> None:
+        from app.core.database import session_scope
+        from app.models.storage import StoredFile
+
+        with session_scope() as db:
+            row = db.get(StoredFile, _validate_key(key))
+            if row is not None:
+                db.delete(row)
+
+
 @lru_cache
 def get_storage() -> StorageBackend:
     s = get_settings()
@@ -87,4 +118,6 @@ def get_storage() -> StorageBackend:
         if not s.s3_bucket:
             raise ConfigurationError("S3_BUCKET must be set when STORAGE_BACKEND=s3.")
         return S3Storage(s.s3_bucket, s.s3_endpoint_url, s.s3_region)
+    if s.storage_backend == "database":
+        return DatabaseStorage()
     return LocalStorage(s.storage_dir)

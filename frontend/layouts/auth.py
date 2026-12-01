@@ -99,15 +99,24 @@ def render_auth() -> None:
     _, mid, _ = st.columns([1, 1.6, 1])
     with mid:
         _hero()
-        if api.backend_health() is None:
-            st.error(f"The KnowSphere API is not reachable at {api.API_URL}. Start the backend and refresh.",
-                     icon="🔌")
-        tabs = st.tabs(["Sign in", "Create organization", "Accept invitation", "Forgot password"])
-        with tabs[0]:
-            _sign_in_tab()
-        with tabs[1]:
-            _register_tab()
-        with tabs[2]:
-            _invite_tab()
-        with tabs[3]:
-            _reset_tab()
+        if not st.session_state.get("_backend_awake"):
+            health = api.backend_health()
+            if health is None:
+                with st.spinner("Waking up the server… free hosting sleeps when idle, "
+                                "so the first visit can take up to a minute."):
+                    health = api.wait_for_backend(90)
+            if health is None:
+                st.error(f"The KnowSphere API is not reachable at {api.API_URL}. "
+                         "Please refresh in a minute.", icon="🔌")
+            else:
+                st.session_state["_backend_awake"] = True
+        cfg = api.public_config()
+        if cfg.get("public_demo_notice"):
+            st.info(cfg["public_demo_notice"], icon=":material/waving_hand:")
+        sections = [("Sign in", _sign_in_tab)]
+        if cfg.get("allow_public_registration", True):
+            sections.append(("Create organization", _register_tab))
+        sections += [("Accept invitation", _invite_tab), ("Forgot password", _reset_tab)]
+        for tab, (_, render) in zip(st.tabs([name for name, _ in sections]), sections):
+            with tab:
+                render()

@@ -41,6 +41,9 @@ app = FastAPI(
     version="1.0.0",
     description="Enterprise knowledge intelligence platform (multi-tenant RAG).",
     lifespan=lifespan,
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
 )
 register_exception_handlers(app)
 app.add_middleware(

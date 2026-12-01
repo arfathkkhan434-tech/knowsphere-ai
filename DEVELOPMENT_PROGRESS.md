@@ -58,11 +58,18 @@ _Last updated: 1 December 2026_
 ## Test results (latest run)
 
 ```
-backend:   133 passed in 105s   (python -m pytest, against PostgreSQL 16 + pgvector 0.6.2)
+backend:   142 passed   (python -m pytest, against PostgreSQL 16 + pgvector 0.6.2)
 frontend:    5 passed          (python -m pytest frontend/tests; run against the local API and again against the Docker stack)
 ```
 
 Coverage by area: auth 12 · authorization 9 · isolation 15 · documents API 20 · document processing 35 · RAG API 13 · RAG units 22 (including the real MiniLM model) · UI smoke 5.
+
+### Deployment preparation (1 Dec 2026) ✅
+- **Free cloud mode:** API embeddings (`EMBEDDING_PROVIDER=api`, `gemini-embedding-2` at 384 dims, so no schema change), original files stored in PostgreSQL (`STORAGE_BACKEND=database`, migration `0002`), plain `postgres://` URLs accepted (Neon/Render), and lightweight `backend/requirements-cloud.txt` with no PyTorch, Celery or Redis.
+- **Public-demo safety:** `ALLOW_PUBLIC_REGISTRATION=false` hides and blocks sign-up (invitations still work), `PUBLIC_DEMO_NOTICE` shows demo login details on the sign-in page, API docs are off in production, and a separate `DEMO_ADMIN_PASSWORD` keeps the privileged demo accounts private.
+- **Hosting config:** `render.yaml` (Render blueprint, runs migrations and demo seeding on start), Streamlit secrets support plus a "waking up the server" screen, `docker-compose.prod.yml` + Caddy (automatic HTTPS, only ports 80/443 exposed), `.env.production.example`, and `DEPLOYMENT.md`.
+- **Verified:** 142 backend tests pass. A cloud-mode rehearsal (PyTorch, Celery and Redis blocked from importing) migrated, seeded and indexed with Gemini embeddings, served cited answers and refusals, kept files in the database, blocked registration, and passed the UI smoke tests. Gemini embeddings separated relevant from off-topic questions cleanly (weakest correct 0.748 vs strongest off-topic 0.712), so the cloud threshold is 0.72.
+- **Not yet done:** the actual sign-ups and deployment on Neon, Render and Streamlit Cloud (they need the owner's accounts; see DEPLOYMENT.md §A). The Docker production override was validated with `docker compose config`, but its full local run was interrupted by a full disk.
 
 ## Bugs found and fixed during verification
 

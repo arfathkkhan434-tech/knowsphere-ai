@@ -38,9 +38,17 @@ class Settings(BaseSettings):
     password_reset_expire_minutes: int = 30
     rate_limit_per_minute: int = 120
     auth_rate_limit_per_minute: int = 20
+    # Public deployments: set False so only invited users (or a Super Admin) can create
+    # accounts/organizations. "Create organization" is then hidden in the UI.
+    allow_public_registration: bool = True
+    # Optional message shown on the sign-in page (e.g. demo login details for a portfolio demo).
+    public_demo_notice: str | None = None
+    # Swagger/ReDoc. None = enabled except when ENVIRONMENT=production.
+    enable_api_docs: bool | None = None
 
     # --- Storage ---
-    storage_backend: Literal["local", "s3"] = "local"
+    # database = store original files in PostgreSQL (for hosts without a persistent disk)
+    storage_backend: Literal["local", "s3", "database"] = "local"
     storage_dir: Path = PROJECT_ROOT / "storage"
     s3_bucket: str | None = None
     s3_endpoint_url: str | None = None
@@ -52,7 +60,10 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
 
     # --- Embeddings ---
-    embedding_provider: Literal["sentence-transformers", "hash"] = "sentence-transformers"
+    # api = OpenAI-compatible /embeddings endpoint (e.g. Gemini); no local model needed
+    embedding_provider: Literal["sentence-transformers", "hash", "api"] = "sentence-transformers"
+    embedding_base_url: str | None = None  # defaults to LLM_BASE_URL
+    embedding_api_key: str | None = None  # defaults to LLM_API_KEY
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_dim: int = 384
     embedding_batch_size: int = 32
@@ -94,6 +105,15 @@ class Settings(BaseSettings):
             return [o.strip() for o in v.split(",") if o.strip()]
         return v
 
+    @field_validator("database_url", mode="after")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """Accept plain postgres:// URLs as given by Neon, Render, Supabase..."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
+
     @field_validator("storage_dir", mode="after")
     @classmethod
     def _absolute_storage(cls, v: Path) -> Path:
@@ -102,6 +122,12 @@ class Settings(BaseSettings):
     @property
     def max_upload_bytes(self) -> int:
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def api_docs_enabled(self) -> bool:
+        if self.enable_api_docs is not None:
+            return self.enable_api_docs
+        return self.environment != "production"
 
     @property
     def llm_configured(self) -> bool:

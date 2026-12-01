@@ -21,6 +21,17 @@ def _redis_ok(url: str) -> bool:
         return False
 
 
+@router.get("/public-config")
+def public_config():
+    """Unauthenticated, non-sensitive settings the sign-in page needs."""
+    s = get_settings()
+    return {
+        "app_name": s.app_name,
+        "allow_public_registration": s.allow_public_registration,
+        "public_demo_notice": s.public_demo_notice,
+    }
+
+
 @router.get("/status")
 def system_status(_: AuthContext = Depends(get_auth_context), db: Session = Depends(get_db)):
     s = get_settings()

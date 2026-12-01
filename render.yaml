@@ -1,0 +1,86 @@
+# Render Blueprint for the KnowSphere AI backend (free plan).
+# Render dashboard -> New -> Blueprint -> select this repository.
+# You will be asked for the values marked `sync: false` (DATABASE_URL, LLM_API_KEY, ...).
+services:
+  - type: web
+    name: knowsphere-api
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r backend/requirements-cloud.txt
+    startCommand: >-
+      cd backend &&
+      alembic upgrade head &&
+      python ../scripts/create_superadmin.py --from-env &&
+      { test -z "$DEMO_PASSWORD" || python ../database/seeds/seed_demo.py || echo "demo seed failed - continuing"; } &&
+      uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      # Neon connection string (postgresql://...?sslmode=require)
+      - key: DATABASE_URL
+        sync: false
+      # --- AI (Google Gemini via its OpenAI-compatible API) ---
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_PROVIDER
+        value: openai
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: LLM_MAX_TOKENS
+        value: "2048"
+      - key: LLM_REASONING_EFFORT
+        value: low
+      - key: EMBEDDING_PROVIDER
+        value: api
+      - key: EMBEDDING_MODEL
+        value: gemini-embedding-2
+      - key: EMBEDDING_DIM
+        value: "384"
+      # --- Retrieval (calibrated for gemini-embedding-2 with scripts/evaluate_retrieval.py) ---
+      - key: CHUNK_SIZE
+        value: "500"
+      - key: CHUNK_OVERLAP
+        value: "80"
+      - key: RETRIEVAL_TOP_K
+        value: "6"
+      - key: RETRIEVAL_MIN_SCORE
+        value: "0.72"
+      # --- Free-tier friendly runtime ---
+      - key: STORAGE_BACKEND
+        value: database
+      - key: PROCESSING_MODE
+        value: inline
+      - key: MAX_UPLOAD_MB
+        value: "10"
+      # All UI traffic arrives from the Streamlit Cloud server's IP address.
+      - key: AUTH_RATE_LIMIT_PER_MINUTE
+        value: "60"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "600"
+      # --- Public demo ---
+      - key: ALLOW_PUBLIC_REGISTRATION
+        value: "false"
+      - key: PUBLIC_DEMO_NOTICE
+        sync: false
+      - key: ENABLE_API_DOCS
+        value: "false"
+      # Demo company (loaded once on first start when DEMO_PASSWORD is set).
+      # DEMO_PASSWORD = employee accounts (safe to show publicly);
+      # DEMO_ADMIN_PASSWORD = Company Admin + HR Manager (keep private).
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: DEMO_ADMIN_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_SUPERADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_SUPERADMIN_PASSWORD
+        sync: false

@@ -1,0 +1,24 @@
+# Caddy reverse proxy for KnowSphere AI.
+# Obtains and renews a free Let's Encrypt HTTPS certificate for $DOMAIN automatically
+# (the domain's DNS A record must point at this server, and ports 80/443 must be open).
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Streamlit (including its WebSocket connection). The API stays private;
+	# the frontend reaches it over the internal Docker network.
+	reverse_proxy frontend:8501
+
+	log {
+		output stdout
+		format console
+	}
+}
