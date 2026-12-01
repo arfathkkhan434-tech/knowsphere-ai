@@ -74,7 +74,12 @@ class Settings(BaseSettings):
     llm_base_url: str | None = None
     llm_api_key: str | None = None
     llm_temperature: float = 0.1
-    llm_max_tokens: int = 700
+    # Output budget. "Thinking" models (Gemini 2.5+/3.x, o-series...) spend part of it on
+    # hidden reasoning, so keep it generous.
+    llm_max_tokens: int = 2048
+    # Optional: "none" | "minimal" | "low" | "medium" | "high". Sent as `reasoning_effort`
+    # only when set. "low" keeps thinking models fast and avoids truncated answers.
+    llm_reasoning_effort: str | None = None
     llm_timeout_seconds: float = 60.0
     ollama_base_url: str = "http://localhost:11434"
 

@@ -18,7 +18,7 @@ _Last updated: 1 December 2026_
 | Analytics, usage, audit logs | ✅ Working (real DB data) | `test_usage_audit_and_analytics_recorded`, UI smoke |
 | Docker Compose stack | ✅ Working | Built and run on Docker Desktop 29.9.3: all 5 services healthy, migrations auto-applied, demo seeded, UI smoke tests pass |
 | Celery worker path | ✅ Working | Upload via API → Celery task received → indexed in 10 s → answer cited the new document |
-| Live LLM provider | ⚠️ Not exercised with a real key | Provider tested against a mocked HTTP transport (generate, stream, errors) |
+| Live LLM provider | ✅ Working | Google Gemini (`gemini-3.5-flash-lite`) via the OpenAI-compatible endpoint: grounded, cited answers in 1–3 s; streaming; refuses unanswerable questions |
 
 ## Phase log
 
@@ -58,7 +58,7 @@ _Last updated: 1 December 2026_
 ## Test results (latest run)
 
 ```
-backend:   126 passed in 68s   (python -m pytest, against PostgreSQL 16 + pgvector 0.6.2)
+backend:   133 passed in 105s   (python -m pytest, against PostgreSQL 16 + pgvector 0.6.2)
 frontend:    5 passed          (python -m pytest frontend/tests; run against the local API and again against the Docker stack)
 ```
 
@@ -74,12 +74,16 @@ Coverage by area: auth 12 · authorization 9 · isolation 15 · documents API 20
 | "What should I do if I lose my laptop?" was refused | Manual questions on demo data | Re-chose chunking/threshold with `scripts/evaluate_retrieval.py` (1000/150 → 500/80, threshold 0.33 → 0.24) |
 | `CORS_ORIGINS` in `.env` crashed settings loading | Loading the generated `.env` | `NoDecode` so comma-separated values are accepted |
 | Overlap made chunks start mid-sentence | Reviewing cited passages in the UI | Overlap snaps to a sentence/line boundary |
+| Gemini answers cut off mid-sentence | Live Gemini test (`finish_reason=length`, 24 output tokens) | Thinking models spend the budget on hidden reasoning: `LLM_MAX_TOKENS` default 700 → 2048, new `LLM_REASONING_EFFORT` setting (`low`), and a visible notice if an answer is still truncated |
+| `LLM_MAX_TOKENS`/`LLM_TEMPERATURE` ignored in Docker | Reviewing compose env during the Gemini setup | Added to `docker-compose.yml` |
+| Free-tier "503 high demand" / slow responses failed answers | Live Gemini test | Automatic retry (2×, 1 s/2 s backoff) for 429/5xx/timeouts, only before any text is streamed; switched to `gemini-3.5-flash-lite` after a latency benchmark |
+| "Can I use ChatGPT with customer data?" refused although the policy covers public AI chatbots | Live Gemini test | System prompt now allows applying a clearly covering rule to a specific case (and saying which rule); a before/after evaluation kept all 4 must-refuse questions refused (score 6/8 → 7/8) |
 
 ## Remaining work / known limitations
 
 1. ~~Run the Docker stack~~ (done 1 Dec 2026).
 2. ~~Verify the Celery worker~~ (done 1 Dec 2026).
-3. **Real LLM:** configure `LLM_PROVIDER` (README §4) and try it. The grounding and refusal behaviour with a real model should be spot-checked with near-topic questions (e.g. "What is the stock price of Novacrest?" retrieves weak matches; the model is instructed to refuse).
+3. ~~Real LLM~~ (done 1 Dec 2026 with Gemini). **Retrieval gap found:** questions that use brand names the documents never mention ("Can I paste source code into Gemini or Claude?") aren't retrieved by the small local embedding model. Adding hybrid keyword + vector search (PostgreSQL full-text + pgvector, rank fusion) would address this.
 4. **Email delivery** uses a console sender. Invitation, reset and verification codes are shown in the UI in development. Add an SMTP/provider implementation in `integrations/email.py` for production.
 5. Rate limiting is in-memory (single API instance). Use a Redis backend for multiple replicas.
 6. Tenant isolation is enforced in application SQL (tested). PostgreSQL Row-Level Security could be added as a second layer.

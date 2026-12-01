@@ -128,7 +128,26 @@ LLM_MODEL=llama3.1:8b
 OLLAMA_BASE_URL=http://127.0.0.1:11434        # Docker: http://host.docker.internal:11434
 ```
 
-If the provider is misconfigured or unreachable, the assistant does not crash. It shows a clear notice and falls back to cited passages. **Settings → AI & processing** shows the current status. API keys are never sent to the browser.
+**Google Gemini (free tier, via its OpenAI-compatible endpoint):** create a key at https://aistudio.google.com/apikey.
+
+```ini
+LLM_PROVIDER=openai
+LLM_MODEL=gemini-3.5-flash-lite
+LLM_API_KEY=your-gemini-key
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+LLM_MAX_TOKENS=2048
+LLM_REASONING_EFFORT=low
+```
+
+Notes from testing (December 2026):
+- Google retires model names for new users (`gemini-2.5-flash` returned *"no longer available to new users"*). To list the models your key can use, run `docker compose exec backend python -c "import httpx; from app.core.config import get_settings as g; s=g(); print([m['id'] for m in httpx.get(s.llm_base_url + '/models', headers={'Authorization': 'Bearer ' + s.llm_api_key}).json()['data'] if 'flash' in m['id']])"`.
+- The newest models can return *"503 high demand"* or answer slowly on the free tier. The *flash-lite* models answered in 1–3 s.
+- Thinking models spend part of `LLM_MAX_TOKENS` on hidden reasoning. Use `LLM_REASONING_EFFORT=low` and at least 2048 tokens, or answers can be cut short.
+- Retrieved document excerpts are sent to Google with each question. Check Google's data terms before using confidential documents.
+
+After editing `.env`, apply it with `docker compose up -d backend worker`.
+
+If the provider is misconfigured or unreachable, the assistant does not crash. Rate-limit and overload errors (429/5xx) are retried twice automatically. It shows a clear notice and falls back to cited passages. **Settings → AI & processing** shows the current status. API keys are never sent to the browser.
 
 ## 5. Running the tests
 

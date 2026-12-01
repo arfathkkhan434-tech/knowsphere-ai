@@ -124,8 +124,71 @@ class TestFollowUps:
 
 class TestLLMProvider:
     def _provider(self, handler):
-        return OpenAICompatibleProvider("openai", "https://llm.test/v1", "key", "m", get_settings(),
-                                        transport=httpx.MockTransport(handler))
+        p = OpenAICompatibleProvider("openai", "https://llm.test/v1", "key", "m", get_settings(),
+                                     transport=httpx.MockTransport(handler))
+        p.retry_delays = (0.0, 0.0)
+        return p
+
+    def test_transient_overload_is_retried(self):
+        calls = []
+
+        def handler(request):
+            calls.append(1)
+            if len(calls) < 3:
+                return httpx.Response(503, json={"error": {"message": "high demand"}})
+            return httpx.Response(200, json={"model": "m", "choices": [{"message": {"content": "OK [1]"}}],
+                                             "usage": {"prompt_tokens": 5, "completion_tokens": 2}})
+
+        assert self._provider(handler).generate([{"role": "user", "content": "x"}]).text == "OK [1]"
+        assert len(calls) == 3
+
+    def test_stream_retried_before_output(self):
+        calls = []
+        body = 'data: {"model": "m", "choices": [{"delta": {"content": "Hi"}}]}\n\ndata: [DONE]\n\n'
+
+        def handler(request):
+            calls.append(1)
+            return httpx.Response(503, json={}) if len(calls) == 1 else httpx.Response(200, text=body)
+
+        out = list(self._provider(handler).stream([{"role": "user", "content": "x"}]))
+        assert out[-1].final.text == "Hi" and len(calls) == 2
+
+    def test_truncation_and_reasoning_effort(self):
+        seen = {}
+
+        def handler(request):
+            seen.update(json.loads(request.content))
+            return httpx.Response(200, json={"model": "m", "choices": [
+                {"message": {"content": "Partial ans"}, "finish_reason": "length"}]})
+
+        p = self._provider(handler)
+        p.s = get_settings().model_copy(update={"llm_reasoning_effort": "low"})
+        r = p.generate([{"role": "user", "content": "x"}])
+        assert r.truncated is True and seen["reasoning_effort"] == "low"
+
+    def test_reasoning_effort_omitted_by_default(self):
+        seen = {}
+
+        def handler(request):
+            seen.update(json.loads(request.content))
+            return httpx.Response(200, json={"model": "m", "choices": [
+                {"message": {"content": "ok"}, "finish_reason": "stop"}]})
+
+        p = self._provider(handler)
+        p.s = get_settings().model_copy(update={"llm_reasoning_effort": None})
+        assert p.generate([{"role": "user", "content": "x"}]).truncated is False
+        assert "reasoning_effort" not in seen
+
+    def test_client_errors_are_not_retried(self):
+        calls = []
+
+        def handler(request):
+            calls.append(1)
+            return httpx.Response(401, json={})
+
+        with pytest.raises(LLMError, match="credentials"):
+            self._provider(handler).generate([{"role": "user", "content": "x"}])
+        assert len(calls) == 1
 
     def test_generate_parses_response_and_usage(self):
         def handler(request: httpx.Request):
@@ -151,7 +214,7 @@ class TestLLMProvider:
         assert out[-1].final.text == "Hello" and out[-1].final.prompt_tokens == 9
 
     @pytest.mark.parametrize("code,msg", [(401, "credentials"), (404, "not found"), (429, "rate-limited"),
-                                          (500, "HTTP 500")])
+                                          (500, "HTTP 500"), (503, "temporarily overloaded")])
     def test_http_errors_become_safe_messages(self, code, msg):
         with pytest.raises(LLMError, match=msg):
             self._provider(lambda r: httpx.Response(code, json={})).generate([{"role": "user", "content": "x"}])

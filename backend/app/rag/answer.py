@@ -165,6 +165,11 @@ def run_answer(
         if not result.text.strip() or is_insufficient(result.text):
             result.text = INSUFFICIENT_INFO_MESSAGE
             grounded = False
+        elif result.truncated:
+            notice = ("\n\n_The answer was cut short because it reached the configured length "
+                      "limit (LLM_MAX_TOKENS)._")
+            result.text += notice
+            yield {"type": "delta", "text": notice}
 
     assistant = Message(
         conversation_id=conversation.id,

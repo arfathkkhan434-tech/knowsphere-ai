@@ -23,7 +23,8 @@ class FakeLLM:
         self.calls.append(messages)
         if self.error:
             raise self.error
-        return LLMResult(self.reply, self.model, prompt_tokens=120, completion_tokens=30)
+        return LLMResult(self.reply, self.model, prompt_tokens=120, completion_tokens=30,
+                         truncated=getattr(self, "truncated", False))
 
     def stream(self, messages):
         self.calls.append(messages)
@@ -100,6 +101,14 @@ def test_extractive_mode_without_llm(client, org):
     assert a["provider"] == "none" and "LLM_PROVIDER" in a["content"]
     assert "24 days of paid annual leave" in a["content"]
     assert a["citations"][0]["document_id"] == leave["id"]
+
+
+def test_truncated_answer_gets_notice(client, org, fake_llm):
+    admin, leave, _ = org
+    llm = fake_llm(reply="Employees get 24 days [1] and")
+    llm.truncated = True
+    a = ask(client, admin, "How many annual leave days do employees get?")
+    assert "cut short" in a["content"] and a["grounded"] is True and a["citations"]
 
 
 def test_llm_failure_falls_back_to_passages(client, org, fake_llm):

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 
@@ -34,6 +35,7 @@ class LLMResult:
     model: str
     prompt_tokens: int = 0
     completion_tokens: int = 0
+    truncated: bool = False  # provider stopped because the output token limit was reached
 
 
 @dataclass
@@ -46,7 +48,20 @@ def _estimate_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
+# Transient provider errors worth retrying (rate limits, overload, gateway errors).
+RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+
+
+def _retryable(exc: Exception) -> bool:
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in RETRY_STATUSES
+    return isinstance(exc, (httpx.ConnectError, httpx.ReadTimeout, httpx.RemoteProtocolError))
+
+
 class OpenAICompatibleProvider:
+    # Delays (seconds) before each retry; tests set this to zeros.
+    retry_delays: tuple[float, ...] = (1.0, 2.0)
+
     def __init__(self, name: str, base_url: str, api_key: str | None, model: str, settings: Settings,
                  transport: httpx.BaseTransport | None = None):
         self.transport = transport  # injectable for tests
@@ -70,6 +85,8 @@ class OpenAICompatibleProvider:
             "max_tokens": self.s.llm_max_tokens,
             "stream": stream,
         }
+        if self.s.llm_reasoning_effort:
+            payload["reasoning_effort"] = self.s.llm_reasoning_effort
         if stream:
             payload["stream_options"] = {"include_usage": True}
         return payload
@@ -83,22 +100,39 @@ class OpenAICompatibleProvider:
                 raise LLMError(f"Model '{self.model}' was not found on the {self.name} provider.") from exc
             if code == 429:
                 raise LLMError(f"The {self.name} provider rate-limited the request.") from exc
+            if code in (502, 503, 504):
+                raise LLMError(f"The {self.name} provider is temporarily overloaded.") from exc
             raise LLMError(f"The {self.name} provider returned HTTP {code}.") from exc
         raise LLMError(f"Could not reach the {self.name} provider at {self.base_url}.") from exc
 
+    def _wait_before_retry(self, attempt: int, exc: Exception) -> bool:
+        """Sleep and return True if another attempt should be made."""
+        if attempt >= len(self.retry_delays) or not _retryable(exc):
+            return False
+        logger.warning("LLM %s request failed (%s); retrying", self.name, type(exc).__name__)
+        time.sleep(self.retry_delays[attempt])
+        return True
+
     def generate(self, messages: list[dict]) -> LLMResult:
-        try:
-            with httpx.Client(timeout=self.s.llm_timeout_seconds, transport=self.transport) as client:
-                resp = client.post(
-                    f"{self.base_url}/chat/completions",
-                    headers=self._headers(),
-                    json=self._payload(messages, stream=False),
-                )
-                resp.raise_for_status()
-                data = resp.json()
-        except (httpx.HTTPError, ValueError) as exc:
-            self._raise_for(exc)
-        text = data["choices"][0]["message"].get("content") or ""
+        attempt = 0
+        while True:
+            try:
+                with httpx.Client(timeout=self.s.llm_timeout_seconds, transport=self.transport) as client:
+                    resp = client.post(
+                        f"{self.base_url}/chat/completions",
+                        headers=self._headers(),
+                        json=self._payload(messages, stream=False),
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()
+                break
+            except (httpx.HTTPError, ValueError) as exc:
+                if self._wait_before_retry(attempt, exc):
+                    attempt += 1
+                    continue
+                self._raise_for(exc)
+        choice = data["choices"][0]
+        text = choice["message"].get("content") or ""
         usage = data.get("usage") or {}
         prompt_text = "".join(m["content"] for m in messages)
         return LLMResult(
@@ -106,38 +140,48 @@ class OpenAICompatibleProvider:
             model=data.get("model", self.model),
             prompt_tokens=usage.get("prompt_tokens") or _estimate_tokens(prompt_text),
             completion_tokens=usage.get("completion_tokens") or _estimate_tokens(text),
+            truncated=choice.get("finish_reason") == "length",
         )
 
     def stream(self, messages: list[dict]) -> Iterator[StreamDelta]:
         collected: list[str] = []
         usage: dict = {}
         model = self.model
-        try:
-            with httpx.Client(timeout=self.s.llm_timeout_seconds, transport=self.transport) as client:
-                with client.stream(
-                    "POST",
-                    f"{self.base_url}/chat/completions",
-                    headers=self._headers(),
-                    json=self._payload(messages, stream=True),
-                ) as resp:
-                    resp.raise_for_status()
-                    for line in resp.iter_lines():
-                        if not line.startswith("data:"):
-                            continue
-                        data = line[5:].strip()
-                        if data == "[DONE]":
-                            break
-                        event = json.loads(data)
-                        model = event.get("model", model)
-                        if event.get("usage"):
-                            usage = event["usage"]
-                        for choice in event.get("choices") or []:
-                            delta = (choice.get("delta") or {}).get("content")
-                            if delta:
-                                collected.append(delta)
-                                yield StreamDelta(text=delta)
-        except (httpx.HTTPError, ValueError) as exc:
-            self._raise_for(exc)
+        finish_reason = None
+        attempt = 0
+        while True:
+            try:
+                with httpx.Client(timeout=self.s.llm_timeout_seconds, transport=self.transport) as client:
+                    with client.stream(
+                        "POST",
+                        f"{self.base_url}/chat/completions",
+                        headers=self._headers(),
+                        json=self._payload(messages, stream=True),
+                    ) as resp:
+                        resp.raise_for_status()
+                        for line in resp.iter_lines():
+                            if not line.startswith("data:"):
+                                continue
+                            data = line[5:].strip()
+                            if data == "[DONE]":
+                                break
+                            event = json.loads(data)
+                            model = event.get("model", model)
+                            if event.get("usage"):
+                                usage = event["usage"]
+                            for choice in event.get("choices") or []:
+                                finish_reason = choice.get("finish_reason") or finish_reason
+                                delta = (choice.get("delta") or {}).get("content")
+                                if delta:
+                                    collected.append(delta)
+                                    yield StreamDelta(text=delta)
+                break
+            except (httpx.HTTPError, ValueError) as exc:
+                # Only retry before any text reached the user (no duplicated output).
+                if not collected and self._wait_before_retry(attempt, exc):
+                    attempt += 1
+                    continue
+                self._raise_for(exc)
         text = "".join(collected)
         prompt_text = "".join(m["content"] for m in messages)
         yield StreamDelta(
@@ -146,6 +190,7 @@ class OpenAICompatibleProvider:
                 model=model,
                 prompt_tokens=usage.get("prompt_tokens") or _estimate_tokens(prompt_text),
                 completion_tokens=usage.get("completion_tokens") or _estimate_tokens(text),
+                truncated=finish_reason == "length",
             )
         )
 
